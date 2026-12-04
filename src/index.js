@@ -363,6 +363,21 @@ async function forwardViewOnceToOwner(message, jid) {
   }
 }
 
+function getStatusEmojis() {
+  const saved = loadSettings().statusEmojis
+  if (Array.isArray(saved) && saved.length) return saved
+  return [process.env.AUTO_STATUS_REACTION || '❤️']
+}
+
+function setStatusEmojis(list) {
+  saveSettings({ ...loadSettings(), statusEmojis: list })
+}
+
+function pickStatusEmoji() {
+  const list = getStatusEmojis()
+  return list[Math.floor(Math.random() * list.length)]
+}
+
 function setAutoLikeStatus(enabled) {
   const settings = loadSettings()
   settings.autoLikeStatus = Boolean(enabled)
@@ -812,8 +827,8 @@ let menuStyleChoicePending = false
 function getMenuStyle() {
   const style = loadSettings().menuStyle
   if (MENU_STYLE_NAMES[style]) return style
-  const envStyle = String(process.env.MENU_STYLE || 'number').toLowerCase()
-  return MENU_STYLE_NAMES[envStyle] ? envStyle : 'number'
+  const envStyle = String(process.env.MENU_STYLE || 'buttons').toLowerCase()
+  return MENU_STYLE_NAMES[envStyle] ? envStyle : 'buttons'
 }
 
 function setMenuStyle(style) {
@@ -1038,7 +1053,7 @@ async function handleMessage(message) {
     if (isAutoLikeStatusEnabled()) {
       try {
         await socket.sendMessage(jid, {
-          react: { text: process.env.AUTO_STATUS_REACTION || '❤️', key: message.key }
+          react: { text: pickStatusEmoji(), key: message.key }
         })
       } catch (error) {
         logger.debug({ err: error }, 'Automatic status reaction failed')
@@ -1185,7 +1200,7 @@ async function handleMessage(message) {
         prefix: commandPrefix,
         text,
         isOwner: ownerOrSudo,
-        config: { botName: BOT_NAME, ownerNumber: OWNER_NUMBER, isOwner: ownerOrSudo, setPrefix, setMenuImage, addMenuImage, getMenuImages, setChatGPTAuto, setAutoRecord, setAutoType, setAutoViewStatus, setAutoLikeStatus, setAntiViewOnce, isAntiViewOnceEnabled, setAntiDelete, isAntiDeleteEnabled, requestPairingCode: (number) => requestPairingCode(number, { waitMs: 15000 }), getBotMode, setBotMode, setCommandDisabled, getDisabledCommands, addCustomFunction, removeCustomFunction, listCustomFunctions, runConnectionAutomation, getAutomationState: () => ({ ...automationState }) },
+        config: { botName: BOT_NAME, ownerNumber: OWNER_NUMBER, isOwner: ownerOrSudo, setPrefix, setMenuImage, addMenuImage, getMenuImages, setChatGPTAuto, setAutoRecord, setAutoType, setAutoViewStatus, setAutoLikeStatus, getStatusEmojis, setStatusEmojis, setAntiViewOnce, isAntiViewOnceEnabled, setAntiDelete, isAntiDeleteEnabled, requestPairingCode: (number) => requestPairingCode(number, { waitMs: 15000 }), getBotMode, setBotMode, setCommandDisabled, getDisabledCommands, addCustomFunction, removeCustomFunction, listCustomFunctions, runConnectionAutomation, getAutomationState: () => ({ ...automationState }) },
         logger
       })
       logger.info({ command, plugin: plugin.__filename, from: jidToNumber(jid), group: isGroup(jid) }, 'Plugin handled')

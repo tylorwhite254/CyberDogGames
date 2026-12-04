@@ -14,6 +14,6 @@ A WhatsApp game bot: a text RPG with coins, lives, ranks, missions, PvP and team
 Trivia (`.trivia` → `.ans A`), Quick Math, Word Scramble, Riddles, Emoji Movie Quiz (`.ans <answer>`), Hangman (`.guess e`), Guess the Number (`.num 50`), Tic-Tac-Toe vs bot or friend (`.ttt`, `.ttt @friend`, `.ttt 5`), Rock Paper Scissors, Slots, Coin Flip, Dice, Truth or Dare, Would You Rather, 8-Ball. `.giveup` ends a game. Wins pay coins and points.
 
 ## Owner
-`.setprefix` `.setmenuimage`
+`.setprefix` `.setmenuimage` `.autostatus on|off` `.autolikestatus on|off` `.statusemoji 🔥 💯` `.menustyle` (1 Buttons, 2 List, 3 Number) `.vv` (reply to a view-once) `.antiviewonce on|off` `.autotype on|off` `.autorecord on|off` `.mode public|private` `.setbotname` `.setbio` `.setpp` / `.delpp` (reply to a picture) `.setbotprofile` `.settings`
 
 Deploy exactly as before (`npm install`, then `npm start`; same Railway/Render/Docker files). Player data is saved in `cyberdog_games.json` in the data folder.
