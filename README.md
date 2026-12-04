@@ -1,0 +1,19 @@
+# CyberDog Games 🐾
+
+A WhatsApp game bot: a text RPG with coins, lives, ranks, missions, PvP and team raids, plus classic chat mini games. Menu pictures and tap buttons are kept from the original bot.
+
+## Start
+- `.play` – game hub with picture and buttons
+- `.howto` – full instructions
+- `.menu` – all commands
+
+## RPG
+`.start .profile .lb .daily .rank` • `.gamble 100 .fish .beg .work` • `.hunt .mine .bag .sell meat` • `.craft torch|rope|sword|shield|boat|golden sword|potion|armor` • `.use potion` • `.mission list|cave|forest|river|dungeon` • `.attack @user .duel @user .heal .revive` • `.raid .joinraid .raidstart .raidstatus .hit` • `.shop .buy potion|shield|life`
+
+## Mini games
+Trivia (`.trivia` → `.ans A`), Quick Math, Word Scramble, Riddles, Emoji Movie Quiz (`.ans <answer>`), Hangman (`.guess e`), Guess the Number (`.num 50`), Tic-Tac-Toe vs bot or friend (`.ttt`, `.ttt @friend`, `.ttt 5`), Rock Paper Scissors, Slots, Coin Flip, Dice, Truth or Dare, Would You Rather, 8-Ball. `.giveup` ends a game. Wins pay coins and points.
+
+## Owner
+`.setprefix` `.setmenuimage`
+
+Deploy exactly as before (`npm install`, then `npm start`; same Railway/Render/Docker files). Player data is saved in `cyberdog_games.json` in the data folder.
