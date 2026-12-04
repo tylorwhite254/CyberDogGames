@@ -63,12 +63,14 @@ test('the heartbeat logs one alive line with the bot status', async () => {
   assert.ok(lines[0].includes('sessions 2'), lines[0])
 })
 
-test('memory is critical only near the limit', () => {
-  assert.equal(memoryCritical({ heapUsed: 500, heapTotal: 1000, rss: 10, limitBytes: 1000 }), false)
-  assert.equal(memoryCritical({ heapUsed: 930, heapTotal: 1000, rss: 10, limitBytes: 1000 }), true)
-  assert.equal(memoryCritical({ heapUsed: 10, heapTotal: 1000, rss: 930, limitBytes: 1000 }), true)
+test('memory is critical only near the real heap or container limit', () => {
+  assert.equal(memoryCritical({ heapUsed: 500, heapLimit: 1000, rss: 10, limitBytes: 1000 }), false)
+  assert.equal(memoryCritical({ heapUsed: 930, heapLimit: 1000, rss: 10, limitBytes: 1000 }), true)
+  assert.equal(memoryCritical({ heapUsed: 10, heapLimit: 1000, rss: 930, limitBytes: 1000 }), true)
+  // A high used/allocated ratio is normal because V8 grows heapTotal on demand.
+  assert.equal(memoryCritical({ heapUsed: 95, heapTotal: 100, heapLimit: 10000, rss: 10, limitBytes: 1000 }), false)
   // With no known container limit, a big RSS alone must not restart a healthy bot.
-  assert.equal(memoryCritical({ heapUsed: 10, heapTotal: 1000, rss: 9999, limitBytes: 0 }), false)
+  assert.equal(memoryCritical({ heapUsed: 10, heapLimit: 1000, rss: 9999, limitBytes: 0 }), false)
 })
 
 test('the memory guard asks the bot to restart exactly once', async () => {
@@ -76,7 +78,7 @@ test('the memory guard asks the bot to restart exactly once', async () => {
   const beat = startMemoryGuard({
     intervalMs: 5,
     limitBytes: 1000,
-    usage: () => ({ heapUsed: 990, heapTotal: 1000, rss: 990 }),
+    usage: () => ({ heapUsed: 990, heapLimit: 1000, rss: 990 }),
     onCritical: () => { fired++ },
     log: { warn() {}, log() {}, error() {} }
   })
@@ -90,7 +92,7 @@ test('the memory guard leaves a healthy bot alone', async () => {
   const beat = startMemoryGuard({
     intervalMs: 5,
     limitBytes: 1000,
-    usage: () => ({ heapUsed: 100, heapTotal: 1000, rss: 100 }),
+    usage: () => ({ heapUsed: 100, heapLimit: 1000, rss: 100 }),
     onCritical: () => { fired++ },
     log: { warn() {}, log() {}, error() {} }
   })

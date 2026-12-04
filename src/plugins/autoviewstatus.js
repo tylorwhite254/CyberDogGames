@@ -12,6 +12,12 @@ module.exports = {
     }
 
     const value = (args[0] || '').toLowerCase()
+    if (!value) {
+      await socket.sendMessage(jid, {
+        text: `Autoviewstatus is ${config.isAutoViewStatusEnabled() ? 'ON' : 'OFF'}.\nUsage: ${prefix}autoviewstatus on or ${prefix}autoviewstatus off`
+      })
+      return
+    }
     if (!['on', 'off'].includes(value)) {
       await socket.sendMessage(jid, { text: `Usage: ${prefix}autoviewstatus on or ${prefix}autoviewstatus off` })
       return

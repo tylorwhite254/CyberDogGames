@@ -36,6 +36,6 @@ module.exports = {
     minigames: ['trivia', 'math', 'scramble', 'riddle', 'emoji', 'ans', 'hangman', 'guess', 'guessnum', 'num', 'ttt', 'giveup'],
     luck: ['slots', 'flip', 'dice', 'rps'],
     party: ['truth', 'dare', 'wyr', '8ball'],
-    owner: ['setprefix', 'setmenuimage', 'autostatus', 'autolikestatus', 'statusemoji', 'menustyle', 'vv', 'antiviewonce', 'autotype', 'autorecord', 'mode', 'setbotname', 'setbio', 'setpp', 'delpp', 'setbotprofile', 'settings']
+    owner: ['setprefix', 'setmenuimage', 'autostatus', 'autolikestatus', 'statusemoji', 'allowedstatusemoji', 'menustyle', 'vv', 'antiviewonce', 'autotype', 'autorecord', 'mode', 'setbotname', 'setbio', 'setpp', 'delpp', 'setbotprofile', 'settings']
   }
 }

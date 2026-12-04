@@ -86,14 +86,14 @@ function startHeartbeat({ intervalMs = DEFAULT_HEARTBEAT_MS, log = console, stat
 }
 
 /**
- * True when the process is close to running out of memory: either the V8 heap is nearly
- * exhausted, or the whole container is. Without a known container limit only the heap
- * ratio can decide, so a big RSS alone never restarts a healthy bot.
+ * True only near a real memory ceiling. heapTotal is merely the memory V8 has
+ * allocated so far (it grows on demand), so heapUsed/heapTotal must not trigger
+ * a restart. Compare against V8's actual heap limit and the container ceiling.
  */
-function memoryCritical({ heapUsed = 0, heapTotal = 0, rss = 0, limitBytes = 0 } = {}, fraction = MEMORY_CRITICAL_FRACTION) {
+function memoryCritical({ heapUsed = 0, heapLimit = 0, rss = 0, limitBytes = 0 } = {}, fraction = MEMORY_CRITICAL_FRACTION) {
   const f = Number(fraction) > 0 && Number(fraction) < 1 ? Number(fraction) : MEMORY_CRITICAL_FRACTION
-  const heapRatio = Number(heapTotal) > 0 ? Number(heapUsed) / Number(heapTotal) : 0
-  if (heapRatio >= f) return true
+  const heapCeiling = Number(heapLimit) || 0
+  if (heapCeiling > 0 && Number(heapUsed) >= heapCeiling * f) return true
   const limit = Number(limitBytes) || 0
   if (limit > 0 && Number(rss) >= limit * f) return true
   return false
@@ -141,7 +141,7 @@ function startMemoryGuard({
   log = console,
   pids = () => [],
   limitBytes = readMemoryLimit(),
-  usage = () => process.memoryUsage()
+  usage = () => ({ ...process.memoryUsage(), heapLimit: require('node:v8').getHeapStatistics().heap_size_limit })
 } = {}) {
   if (typeof onCritical !== 'function' || !(Number(intervalMs) > 0)) return null
   let fired = false
@@ -150,7 +150,7 @@ function startMemoryGuard({
     if (fired) return
     const used = usage() || {}
     const rss = memoryUsed({ pids: pids() || [], rss: used.rss })
-    if (!memoryCritical({ heapUsed: used.heapUsed, heapTotal: used.heapTotal, rss, limitBytes }, fraction)) return
+    if (!memoryCritical({ heapUsed: used.heapUsed, heapLimit: used.heapLimit, rss, limitBytes }, fraction)) return
     fired = true
     clearInterval(beat)
     const limit = Number(limitBytes) || 0

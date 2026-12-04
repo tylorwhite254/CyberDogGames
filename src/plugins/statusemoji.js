@@ -1,3 +1,7 @@
+'use strict'
+
+const { parseStatusEmojis } = require('../lib/status-reactions')
+
 module.exports = {
   command: ['statusemoji', 'setstatusemoji'],
   description: 'choose the emoji(s) used to react to statuses',
@@ -14,7 +18,7 @@ module.exports = {
     const input = args.join(' ').trim()
     if (!input) {
       await socket.sendMessage(jid, {
-        text: `Current status emoji: ${config.getStatusEmojis().join(' ')}\n\nUsage:\n${prefix}statusemoji 🔥\n${prefix}statusemoji 🔥 😂 💯  (picks one at random)\n${prefix}statusemoji reset\n\nTurn reactions on with ${prefix}autolikestatus on`
+        text: `Current status emoji: ${config.getStatusEmojis().join(' ')}\n\nUsage:\n${prefix}statusemoji 🔥\n${prefix}statusemoji 🔥 😂 💯  (picks one at random)\n${prefix}statusemoji reset\n${prefix}allowedstatusemoji  (show choices)\n\nTurn reactions on with ${prefix}autolikestatus on`
       })
       return
     }
@@ -25,11 +29,9 @@ module.exports = {
       return
     }
 
-    const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null
-    const parts = seg ? [...seg.segment(input)].map((x) => x.segment) : Array.from(input)
-    const emojis = [...new Set(parts.filter((x) => /\p{Extended_Pictographic}/u.test(x)))].slice(0, 10)
+    const emojis = parseStatusEmojis(input)
     if (!emojis.length) {
-      await socket.sendMessage(jid, { text: `Please send emoji only, e.g. ${prefix}statusemoji 🔥 💯` })
+      await socket.sendMessage(jid, { text: `Please send emoji only, e.g. ${prefix}statusemoji 🔥 💯\nSend ${prefix}allowedstatusemoji to see choices.` })
       return
     }
 

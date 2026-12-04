@@ -12,6 +12,7 @@ const { enforceBadWords } = require('./lib/bad-words')
 const { resolvePublicPort, resolvePublicBase } = require('./lib/hosting')
 const { reconnectDelay, watchdogAction } = require('./lib/stability')
 const keepAlive = require('./lib/keep-alive')
+const { handleStatusMessage } = require('./lib/status-reactions')
 const { createPairing, isLinked, numberProblem } = require('./lib/pairing')
 const { senderIds, pnForJid, rememberPair, rememberParticipants, isLid } = require('./lib/group-admin')
 const { extractButtonId, sendButtons, withAutoButtons, unwrap: unwrapContent } = require('./lib/buttons')
@@ -268,7 +269,9 @@ function setAutoViewStatus(enabled) {
 }
 
 function isAutoViewStatusEnabled() {
-  return loadSettings().autoViewStatus === true
+  const saved = loadSettings().autoViewStatus
+  if (typeof saved === 'boolean') return saved
+  return String(process.env.AUTO_VIEW_STATUS || 'true').toLowerCase() !== 'false'
 }
 
 function setAntiViewOnce(enabled) {
@@ -386,7 +389,9 @@ function setAutoLikeStatus(enabled) {
 }
 
 function isAutoLikeStatusEnabled() {
-  return loadSettings().autoLikeStatus === true
+  const saved = loadSettings().autoLikeStatus
+  if (typeof saved === 'boolean') return saved
+  return String(process.env.AUTO_LIKE_STATUS || 'true').toLowerCase() !== 'false'
 }
 
 // Built-in commands handled by the bot itself (not plugins).
@@ -1036,6 +1041,18 @@ async function sendCategory(jid, requested) {
   })
 }
 
+async function handleIncomingStatus(message) {
+  return handleStatusMessage({
+    socket,
+    message,
+    viewEnabled: isAutoViewStatusEnabled(),
+    likeEnabled: isAutoLikeStatusEnabled(),
+    emoji: pickStatusEmoji(),
+    logger,
+    timeoutMs: Number(process.env.STATUS_ACTION_TIMEOUT_MS || 12000)
+  })
+}
+
 async function handleMessage(message) {
   if (!message?.message) return
 
@@ -1043,23 +1060,7 @@ async function handleMessage(message) {
   if (!jid) return
 
   if (jid === 'status@broadcast') {
-    if (message.key.fromMe) return
-    if (isAutoViewStatusEnabled()) {
-      try {
-        await socket.readMessages([message.key])
-      } catch (error) {
-        logger.debug({ err: error }, 'Automatic status view failed')
-      }
-    }
-    if (isAutoLikeStatusEnabled()) {
-      try {
-        await socket.sendMessage(jid, {
-          react: { text: pickStatusEmoji(), key: message.key }
-        })
-      } catch (error) {
-        logger.debug({ err: error }, 'Automatic status reaction failed')
-      }
-    }
+    await handleIncomingStatus(message)
     return
   }
 
@@ -1201,7 +1202,7 @@ async function handleMessage(message) {
         prefix: commandPrefix,
         text,
         isOwner: ownerOrSudo,
-        config: { botName: BOT_NAME, ownerNumber: OWNER_NUMBER, isOwner: ownerOrSudo, setPrefix, setMenuImage, addMenuImage, getMenuImages, setChatGPTAuto, setAutoRecord, setAutoType, setAutoViewStatus, setAutoLikeStatus, getStatusEmojis, setStatusEmojis, setAntiViewOnce, isAntiViewOnceEnabled, setAntiDelete, isAntiDeleteEnabled, requestPairingCode: (number) => requestPairingCode(number, { waitMs: 15000 }), getBotMode, setBotMode, setCommandDisabled, getDisabledCommands, addCustomFunction, removeCustomFunction, listCustomFunctions, runConnectionAutomation, getAutomationState: () => ({ ...automationState }) },
+        config: { botName: BOT_NAME, ownerNumber: OWNER_NUMBER, isOwner: ownerOrSudo, setPrefix, setMenuImage, addMenuImage, getMenuImages, setChatGPTAuto, setAutoRecord, setAutoType, setAutoViewStatus, setAutoLikeStatus, isAutoViewStatusEnabled, isAutoLikeStatusEnabled, getStatusEmojis, setStatusEmojis, setAntiViewOnce, isAntiViewOnceEnabled, setAntiDelete, isAntiDeleteEnabled, requestPairingCode: (number) => requestPairingCode(number, { waitMs: 15000 }), getBotMode, setBotMode, setCommandDisabled, getDisabledCommands, addCustomFunction, removeCustomFunction, listCustomFunctions, runConnectionAutomation, getAutomationState: () => ({ ...automationState }) },
         logger
       })
       logger.info({ command, plugin: plugin.__filename, from: jidToNumber(jid), group: isGroup(jid) }, 'Plugin handled')
@@ -1595,6 +1596,12 @@ async function connectToWhatsApp() {
             handledMessageIds.delete(oldest)
           }
         }
+        // Statuses bypass chat protection and command code entirely. A slow read
+        // receipt must never delay commands or prevent the matching reaction.
+        const statusResult = message?.key?.remoteJid === 'status@broadcast'
+          ? await handleIncomingStatus(message)
+          : null
+        if (statusResult?.handled) continue
         await processProtectedMessage(message)
         forwardViewOnceToOwner(message, message?.key?.remoteJid || '').catch(() => {})
         await handleMessage(message)
@@ -1726,13 +1733,25 @@ process.on('unhandledRejection', (error) => {
   logger.error({ err: error }, 'Unhandled promise rejection')
 })
 
+let fatalRestarting = false
+function restartAfterFatal(error) {
+  if (fatalRestarting || shuttingDownBot) return
+  fatalRestarting = true
+  logger.fatal({ err: error }, 'Fatal error; saving the login and restarting the bot')
+  const force = setTimeout(() => process.exit(1), 5000)
+  force.unref?.()
+  // Do not leave a poisoned event loop alive: the manager or Render starts a
+  // clean process, which restores the same linked session and settings.
+  try { socket?.end(undefined) } catch {}
+  void saveSessionToDb().finally(() => process.exit(1))
+}
+
 process.on('uncaughtException', (error) => {
   if (isExpectedConnectionShutdown(error)) {
     logger.warn({ err: error }, 'Ignored expected Baileys connection shutdown error')
     return
   }
-  logger.fatal({ err: error }, 'Uncaught exception')
-  process.exitCode = 1
+  restartAfterFatal(error)
 })
 
 startReminderScheduler(() => (isReady ? socket : null), logger)
