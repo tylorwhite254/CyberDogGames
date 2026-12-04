@@ -11,6 +11,7 @@ const { enforceAntiLinks } = require('./lib/anti-links')
 const { enforceBadWords } = require('./lib/bad-words')
 const { resolvePublicPort, resolvePublicBase } = require('./lib/hosting')
 const { reconnectDelay, watchdogAction } = require('./lib/stability')
+const keepAlive = require('./lib/keep-alive')
 const { createPairing, isLinked, numberProblem } = require('./lib/pairing')
 const { senderIds, pnForJid, rememberPair, rememberParticipants, isLid } = require('./lib/group-admin')
 const { extractButtonId, sendButtons, withAutoButtons, unwrap: unwrapContent } = require('./lib/buttons')
@@ -1365,6 +1366,24 @@ const stabilityWatchdog = setInterval(() => {
   }
 }, 30000)
 stabilityWatchdog.unref()
+
+// Keeps a standalone bot awake and healthy on its own. A session run by the manager is
+// kept awake by the manager instead, so it does not ping twice.
+if (process.env.WHITE_MD_CHILD !== '1') {
+  keepAlive.startKeepAlive({
+    url: keepAlive.resolveKeepAliveUrl(process.env, PORT),
+    intervalMs: keepAlive.resolveInterval(process.env, 'KEEP_ALIVE_INTERVAL_MS', keepAlive.DEFAULT_KEEP_ALIVE_MS)
+  })
+}
+keepAlive.startHeartbeat({ status: () => (isReady ? 'WhatsApp online' : 'WhatsApp offline') })
+keepAlive.startMemoryGuard({
+  intervalMs: keepAlive.resolveInterval(process.env, 'MEMORY_CHECK_INTERVAL_MS', keepAlive.DEFAULT_MEMORY_CHECK_MS),
+  onCritical: () => {
+    console.log('\x1b[93m[MEMORY]\x1b[0m Memory is nearly full; saving the login and restarting for a clean start.')
+    void saveSessionToDb().finally(() => process.exit(1))
+    setTimeout(() => process.exit(1), 5000).unref()
+  }
+})
 
 async function connectToWhatsApp() {
   latestQr = ''

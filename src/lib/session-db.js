@@ -2,7 +2,7 @@
 
 // Keeps a full copy of each bot's login + settings in Postgres (DATABASE_URL), so the session
 // survives crashes, restarts and redeploys on hosts with a wiped disk (Railway, Render, Heroku).
-// Add a Postgres database to your Railway project and reference its DATABASE_URL in the bot service.
+// Add a Postgres database (Render or Railway) and set its connection URL as DATABASE_URL on the bot service.
 const fs = require('node:fs')
 const path = require('node:path')
 const { pack, unpack } = require('./session-backup')

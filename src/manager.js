@@ -15,6 +15,7 @@ const backup = require('./lib/session-backup')
 const sessionDb = require('./lib/session-db')
 const { managerPairingPage } = require('./lib/manager-page')
 const { numberProblem } = require('./lib/pairing')
+const keepAlive = require('./lib/keep-alive')
 
 const PORT = resolvePublicPort()
 const HOST = process.env.HOST || '0.0.0.0'
@@ -305,6 +306,25 @@ app.get('/', (req, res) => {
 app.listen(PORT, HOST, () => {
   console.log(`[manager] listening on ${HOST}:${PORT}`)
   console.log('WHITE_MD_READY')
+})
+
+// Keeps the whole service awake and healthy on its own, so a sleep, a restart or a crash
+// brings it back without anyone deploying it again.
+keepAlive.startKeepAlive({
+  url: keepAlive.resolveKeepAliveUrl(process.env, PORT),
+  intervalMs: keepAlive.resolveInterval(process.env, 'KEEP_ALIVE_INTERVAL_MS', keepAlive.DEFAULT_KEEP_ALIVE_MS)
+})
+keepAlive.startHeartbeat({ status: () => `sessions ${sessions.size}, game service ${gameProc ? 'up' : 'down'}` })
+keepAlive.startMemoryGuard({
+  intervalMs: keepAlive.resolveInterval(process.env, 'MEMORY_CHECK_INTERVAL_MS', keepAlive.DEFAULT_MEMORY_CHECK_MS),
+  pids: () => [...sessions.values()].map((s) => s.proc?.pid).filter(Boolean),
+  onCritical: async () => {
+    // Save every login first, then leave with a failure code so the host starts a clean service.
+    for (const s of sessions.values()) {
+      try { await sessionDb.save(s.phone, path.join(SESSIONS_DIR, s.phone)) } catch {}
+    }
+    process.exit(1)
+  }
 })
 
 // A wedged child that cannot even serve its local status endpoint is replaced.
